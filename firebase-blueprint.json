@@ -1,0 +1,346 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User workspace settings and sync root document",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dailyGoalKm": {
+          "type": "number"
+        },
+        "strideCm": {
+          "type": "number"
+        },
+        "bodyWeightKg": {
+          "type": "number"
+        },
+        "defaultActivity": {
+          "type": "string",
+          "enum": ["walk", "run", "hike", "cycle", "drive"]
+        },
+        "showMilesEquivalent": {
+          "type": "boolean"
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "dailyGoalKm",
+        "strideCm",
+        "bodyWeightKg",
+        "defaultActivity",
+        "showMilesEquivalent",
+        "theme",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DistanceSession": {
+      "title": "DistanceSession",
+      "description": "Recorded kilometer tracking session",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "startedAt": {
+          "type": "number"
+        },
+        "endedAt": {
+          "type": "number"
+        },
+        "distanceMeters": {
+          "type": "number"
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "activity": {
+          "type": "string",
+          "enum": ["walk", "run", "hike", "cycle", "drive"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["gps", "stride", "simulate", "manual"]
+        },
+        "avgSpeedKmh": {
+          "type": "number"
+        },
+        "avgPaceSecPerKm": {
+          "type": "number"
+        },
+        "calories": {
+          "type": "number"
+        },
+        "estimatedSteps": {
+          "type": "number"
+        },
+        "splits": {
+          "type": "array"
+        },
+        "points": {
+          "type": "array"
+        },
+        "carId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "carNumber": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "dateKey",
+        "startedAt",
+        "endedAt",
+        "distanceMeters",
+        "durationSec",
+        "activity",
+        "mode",
+        "avgSpeedKmh",
+        "avgPaceSecPerKm",
+        "calories",
+        "estimatedSteps",
+        "splits",
+        "points",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "Registered vehicle with fuel tank telemetry and theft watch state",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "carNumber": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "fuelType": {
+          "type": "string",
+          "enum": ["petrol", "diesel"]
+        },
+        "tankCapacityLiters": {
+          "type": "number"
+        },
+        "reserveThresholdLiters": {
+          "type": "number"
+        },
+        "currentFuelLiters": {
+          "type": "number"
+        },
+        "lastOdometerKm": {
+          "type": "number"
+        },
+        "defaultMileageKmPerL": {
+          "type": "number"
+        },
+        "createdAtMs": {
+          "type": "number"
+        },
+        "security": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "carNumber",
+        "fuelType",
+        "tankCapacityLiters",
+        "reserveThresholdLiters",
+        "currentFuelLiters",
+        "lastOdometerKm",
+        "defaultMileageKmPerL",
+        "createdAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FuelFillEntry": {
+      "title": "FuelFillEntry",
+      "description": "Petrol or diesel fill entry attached to a vehicle",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "carId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "carNumber": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "fuelType": {
+          "type": "string",
+          "enum": ["petrol", "diesel"]
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "timestamp": {
+          "type": "number"
+        },
+        "litersAdded": {
+          "type": "number"
+        },
+        "totalCost": {
+          "type": "number"
+        },
+        "odometerKm": {
+          "type": "number"
+        },
+        "distanceSinceLastKm": {
+          "type": "number"
+        },
+        "mileageKmPerL": {
+          "type": "number"
+        },
+        "isFullTank": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "carId",
+        "carNumber",
+        "fuelType",
+        "dateKey",
+        "timestamp",
+        "litersAdded",
+        "distanceSinceLastKm",
+        "isFullTank",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "User settings and master sync root document"
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": {
+        "$ref": "#/entities/DistanceSession"
+      },
+      "description": "Synced kilometer sessions belonging to the user"
+    },
+    "/users/{userId}/vehicles/{vehicleId}": {
+      "schema": {
+        "$ref": "#/entities/Vehicle"
+      },
+      "description": "Synced vehicles with fuel tank levels and live theft watch coordinates"
+    },
+    "/users/{userId}/fuelFills/{fillId}": {
+      "schema": {
+        "$ref": "#/entities/FuelFillEntry"
+      },
+      "description": "Synced petrol and diesel fills belonging to user vehicles"
+    }
+  }
+}

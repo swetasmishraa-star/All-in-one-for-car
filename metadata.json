@@ -1,0 +1,6 @@
+{
+  "name": "KiloTrack",
+  "description": "Precision kilometer measuring app with live GPS distance tracking, stride-based measurement, kilometer splits, route visualization, and daily distance goals.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

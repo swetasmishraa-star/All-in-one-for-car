@@ -1,0 +1,379 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Global Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function userRootExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function userRootExistsAfter(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'dailyGoalKm',
+        'strideCm',
+        'bodyWeightKg',
+        'defaultActivity',
+        'showMilesEquivalent',
+        'theme',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'dailyGoalKm',
+        'strideCm',
+        'bodyWeightKg',
+        'defaultActivity',
+        'showMilesEquivalent',
+        'theme',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid is string
+      && data.uid == userId
+      && data.uid == request.auth.uid
+      && data.dailyGoalKm is number && data.dailyGoalKm >= 0.5 && data.dailyGoalKm <= 200
+      && data.strideCm is number && data.strideCm >= 30 && data.strideCm <= 150
+      && data.bodyWeightKg is number && data.bodyWeightKg >= 20 && data.bodyWeightKg <= 300
+      && data.defaultActivity is string && data.defaultActivity in ['walk', 'run', 'hike', 'cycle', 'drive']
+      && data.showMilesEquivalent is bool
+      && data.theme is string && data.theme in ['light', 'dark']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSession(data, userId, sessionId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'dateKey',
+        'startedAt',
+        'endedAt',
+        'distanceMeters',
+        'durationSec',
+        'activity',
+        'mode',
+        'avgSpeedKmh',
+        'avgPaceSecPerKm',
+        'calories',
+        'estimatedSteps',
+        'splits',
+        'points',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'dateKey',
+        'startedAt',
+        'endedAt',
+        'distanceMeters',
+        'durationSec',
+        'activity',
+        'mode',
+        'avgSpeedKmh',
+        'avgPaceSecPerKm',
+        'calories',
+        'estimatedSteps',
+        'splits',
+        'points',
+        'carId',
+        'carNumber',
+        'note',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id) && data.id == sessionId
+      && isValidId(data.ownerId) && data.ownerId == userId && data.ownerId == request.auth.uid
+      && data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+      && data.startedAt is number && data.startedAt > 0
+      && data.endedAt is number && data.endedAt >= data.startedAt
+      && data.distanceMeters is number && data.distanceMeters >= 0 && data.distanceMeters <= 500000
+      && data.durationSec is number && data.durationSec >= 0 && data.durationSec <= 604800
+      && data.activity is string && data.activity in ['walk', 'run', 'hike', 'cycle', 'drive']
+      && data.mode is string && data.mode in ['gps', 'stride', 'simulate', 'manual']
+      && data.avgSpeedKmh is number && data.avgSpeedKmh >= 0 && data.avgSpeedKmh <= 400
+      && data.avgPaceSecPerKm is number && data.avgPaceSecPerKm >= 0 && data.avgPaceSecPerKm <= 100000
+      && data.calories is number && data.calories >= 0 && data.calories <= 50000
+      && data.estimatedSteps is number && data.estimatedSteps >= 0 && data.estimatedSteps <= 1000000
+      && data.splits is list && data.splits.size() <= 200 && (data.splits.size() == 0 || data.splits[0] is map)
+      && data.points is list && data.points.size() <= 350 && (data.points.size() == 0 || data.points[0] is map)
+      && (!('carId' in data) || (isValidId(data.carId)))
+      && (!('carNumber' in data) || (data.carNumber is string && data.carNumber.size() <= 32))
+      && (!('note' in data) || (data.note is string && data.note.size() <= 200))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidVehicleSecurity(sec) {
+      return sec is map
+      && sec.keys().hasAll(['status', 'geofenceRadiusMeters', 'unauthorizedMeters', 'theftRoutePoints'])
+      && sec.keys().hasOnly([
+        'status',
+        'armedAt',
+        'parkedOdometerKm',
+        'parkedLat',
+        'parkedLng',
+        'geofenceRadiusMeters',
+        'alertTriggeredAt',
+        'unauthorizedMeters',
+        'lastKnownLat',
+        'lastKnownLng',
+        'lastSeenAt',
+        'lastSpeedKmh',
+        'theftRoutePoints'
+      ])
+      && sec.status is string && sec.status in ['disarmed', 'armed', 'alert']
+      && sec.geofenceRadiusMeters is number && sec.geofenceRadiusMeters >= 10 && sec.geofenceRadiusMeters <= 10000
+      && sec.unauthorizedMeters is number && sec.unauthorizedMeters >= 0 && sec.unauthorizedMeters <= 5000000
+      && sec.theftRoutePoints is list && sec.theftRoutePoints.size() <= 250 && (sec.theftRoutePoints.size() == 0 || sec.theftRoutePoints[0] is map)
+      && (!('armedAt' in sec) || sec.armedAt is number)
+      && (!('parkedOdometerKm' in sec) || (sec.parkedOdometerKm is number && sec.parkedOdometerKm >= 0))
+      && (!('parkedLat' in sec) || (sec.parkedLat is number && sec.parkedLat >= -90 && sec.parkedLat <= 90))
+      && (!('parkedLng' in sec) || (sec.parkedLng is number && sec.parkedLng >= -180 && sec.parkedLng <= 180))
+      && (!('alertTriggeredAt' in sec) || sec.alertTriggeredAt is number)
+      && (!('lastKnownLat' in sec) || (sec.lastKnownLat is number && sec.lastKnownLat >= -90 && sec.lastKnownLat <= 90))
+      && (!('lastKnownLng' in sec) || (sec.lastKnownLng is number && sec.lastKnownLng >= -180 && sec.lastKnownLng <= 180))
+      && (!('lastSeenAt' in sec) || sec.lastSeenAt is number)
+      && (!('lastSpeedKmh' in sec) || (sec.lastSpeedKmh is number && sec.lastSpeedKmh >= 0 && sec.lastSpeedKmh <= 400));
+    }
+
+    function isValidVehicle(data, userId, vehicleId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'carNumber',
+        'fuelType',
+        'tankCapacityLiters',
+        'reserveThresholdLiters',
+        'currentFuelLiters',
+        'lastOdometerKm',
+        'defaultMileageKmPerL',
+        'createdAtMs',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'carNumber',
+        'label',
+        'fuelType',
+        'tankCapacityLiters',
+        'reserveThresholdLiters',
+        'currentFuelLiters',
+        'lastOdometerKm',
+        'defaultMileageKmPerL',
+        'createdAtMs',
+        'security',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id) && data.id == vehicleId
+      && isValidId(data.ownerId) && data.ownerId == userId && data.ownerId == request.auth.uid
+      && data.carNumber is string && data.carNumber.size() >= 2 && data.carNumber.size() <= 32
+      && (!('label' in data) || (data.label is string && data.label.size() <= 64))
+      && data.fuelType is string && data.fuelType in ['petrol', 'diesel']
+      && data.tankCapacityLiters is number && data.tankCapacityLiters >= 5 && data.tankCapacityLiters <= 500
+      && data.reserveThresholdLiters is number && data.reserveThresholdLiters >= 0.5 && data.reserveThresholdLiters < data.tankCapacityLiters
+      && data.currentFuelLiters is number && data.currentFuelLiters >= 0 && data.currentFuelLiters <= data.tankCapacityLiters
+      && data.lastOdometerKm is number && data.lastOdometerKm >= 0 && data.lastOdometerKm <= 10000000
+      && data.defaultMileageKmPerL is number && data.defaultMileageKmPerL >= 1 && data.defaultMileageKmPerL <= 100
+      && data.createdAtMs is number && data.createdAtMs > 0
+      && (!('security' in data) || isValidVehicleSecurity(data.security))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidFuelFill(data, userId, fillId) {
+      return data.keys().hasAll([
+        'id',
+        'ownerId',
+        'carId',
+        'carNumber',
+        'fuelType',
+        'dateKey',
+        'timestamp',
+        'litersAdded',
+        'distanceSinceLastKm',
+        'isFullTank',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'ownerId',
+        'carId',
+        'carNumber',
+        'fuelType',
+        'dateKey',
+        'timestamp',
+        'litersAdded',
+        'totalCost',
+        'odometerKm',
+        'distanceSinceLastKm',
+        'mileageKmPerL',
+        'isFullTank',
+        'note',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id) && data.id == fillId
+      && isValidId(data.ownerId) && data.ownerId == userId && data.ownerId == request.auth.uid
+      && isValidId(data.carId)
+      && data.carNumber is string && data.carNumber.size() >= 2 && data.carNumber.size() <= 32
+      && data.fuelType is string && data.fuelType in ['petrol', 'diesel']
+      && data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$')
+      && data.timestamp is number && data.timestamp > 0
+      && data.litersAdded is number && data.litersAdded > 0 && data.litersAdded <= 500
+      && (!('totalCost' in data) || (data.totalCost is number && data.totalCost >= 0 && data.totalCost <= 10000000))
+      && (!('odometerKm' in data) || (data.odometerKm is number && data.odometerKm >= 0 && data.odometerKm <= 10000000))
+      && data.distanceSinceLastKm is number && data.distanceSinceLastKm >= 0 && data.distanceSinceLastKm <= 100000
+      && (!('mileageKmPerL' in data) || data.mileageKmPerL == null || (data.mileageKmPerL is number && data.mileageKmPerL >= 0 && data.mileageKmPerL <= 200))
+      && data.isFullTank is bool
+      && (!('note' in data) || (data.note is string && data.note.size() <= 120))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'dailyGoalKm',
+          'strideCm',
+          'bodyWeightKg',
+          'defaultActivity',
+          'showMilesEquivalent',
+          'theme',
+          'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId) && userRootExists(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidSession(incoming(), userId, sessionId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userRootExistsAfter(userId);
+        allow update: if isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidSession(incoming(), userId, sessionId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['note', 'updatedAt'])
+          && userRootExists(userId);
+        allow delete: if isValidId(userId) && isValidId(sessionId) && isOwner(userId) && userRootExists(userId);
+      }
+
+      match /vehicles/{vehicleId} {
+        allow get: if isValidId(userId) && isValidId(vehicleId) && isOwner(userId) && userRootExists(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(vehicleId)
+          && isOwner(userId)
+          && isValidVehicle(incoming(), userId, vehicleId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userRootExistsAfter(userId);
+        allow update: if isValidId(userId)
+          && isValidId(vehicleId)
+          && isOwner(userId)
+          && isValidVehicle(incoming(), userId, vehicleId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().createdAtMs == existing().createdAtMs
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'currentFuelLiters',
+              'reserveThresholdLiters',
+              'lastOdometerKm',
+              'tankCapacityLiters',
+              'defaultMileageKmPerL',
+              'label',
+              'updatedAt'
+            ])
+            ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'security',
+              'currentFuelLiters',
+              'lastOdometerKm',
+              'updatedAt'
+            ])
+          )
+          && userRootExists(userId);
+        allow delete: if isValidId(userId) && isValidId(vehicleId) && isOwner(userId) && userRootExists(userId);
+      }
+
+      match /fuelFills/{fillId} {
+        allow get: if isValidId(userId) && isValidId(fillId) && isOwner(userId) && userRootExists(userId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(fillId)
+          && isOwner(userId)
+          && isValidFuelFill(incoming(), userId, fillId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && userRootExistsAfter(userId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/vehicles/$(incoming().carId));
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(fillId) && isOwner(userId) && userRootExists(userId);
+      }
+    }
+  }
+}
